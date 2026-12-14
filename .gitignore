@@ -1,0 +1,12 @@
+nfx/output
+nfx/auth/__pycache__
+nfx/Core/__pycache__
+nfx/download/__pycache__
+nfx/orders/__pycache__
+nfx/encryption/__pycache__
+nfx/__pycache__
+nfx/python_output.txt
+~$config.xlsx
+python_output.txt
+Orders/__pycache__/order_entry.cpython-315.pyc
+Orders/__pycache__/order_entry.cpython-315.pyc
