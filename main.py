@@ -6,12 +6,14 @@ from auth.logon import Logon
 from download.messagecode import Download
 from orders.orderentry import OrderEntry
 from orders.ordermod import ModOrderEntry
+from orders.ordercan import CancelOrderEntry
 from orders.multilegorderentry import MultiLegOrderEntry
 from report import REPORT
 
 HELP = """commands:
   orders     send the single orders (7500) from the order entry sheet
   modify     send the modification orders(7575) from the order sheet
+  Cancel     send the cancelation orders(7650) from the order sheet
   multileg   send the multi-leg orders (7800) from the multi-leg sheet
   all        send both
   help       show this list
@@ -31,18 +33,21 @@ def drain(obj):
             print(f"   (received while idle: message {code})")
 
 
-async def run_orders(oe, mloe,moe,which):
+async def run_orders(oe, mloe, moe, coe, which):
     drain(oe)
-    oe.seq = mloe.seq = moe.seq = max(oe.seq, mloe.seq,moe.seq)                # one running sequence for both order types
+    oe.seq = mloe.seq = moe.seq = coe.seq = max(oe.seq, mloe.seq,moe.seq)                # one running sequence for both order types
     if which in ("orders", "all"):
         await asyncio.to_thread(oe.send_orders)
-        oe.seq = mloe.seq = max(oe.seq, mloe.seq,moe.seq)
+        oe.seq = mloe.seq = moe.seq = coe.seq = max(oe.seq, mloe.seq, moe.seq, coe.seq)
     if which in ("multileg", "all"):
         await asyncio.to_thread(mloe.send_orders)
-        oe.seq = mloe.seq = max(oe.seq, mloe.seq,moe.seq)
+        oe.seq = mloe.seq = moe.seq = coe.seq = max(oe.seq, mloe.seq, moe.seq, coe.seq)
     if which in ("modify", "all"):
         await asyncio.to_thread(moe.send_orders)
-        oe.seq = mloe.seq = max(oe.seq, mloe.seq,moe.seq)
+        oe.seq = mloe.seq = moe.seq = coe.seq = max(oe.seq, mloe.seq, moe.seq, coe.seq)
+    if which in ("cancel", "all"):
+        await asyncio.to_thread(coe.send_orders)
+        oe.seq = mloe.seq = moe.seq = coe.seq = max(oe.seq, mloe.seq, moe.seq, coe.seq)
     REPORT.save()
 
 
@@ -54,15 +59,8 @@ async def main():
 
         # 2. logon (returns the open gateway socket)
         s = await asyncio.to_thread(Logon().logon, ip, port, token)
-        # if not s:
-        #     print("Logon failed, stopping.")
-        #     return
-
-        # heartbeat starts now, so the connection stays alive during the downloads too
-        oe = OrderEntry(s)
-        moe = ModOrderEntry(s)
-        mloe = MultiLegOrderEntry(s)
-        oe.start_heartbeat()                                 # only one heartbeat thread for the shared socket
+       
+                           # only one heartbeat thread for the shared socket
 
         # 3. error code download, 4. message code download
         d = Download(s)
@@ -75,16 +73,24 @@ async def main():
         finally:
             d.save_json("download.json")                     # saved even if a download times out
 
-        # 5. hold the connection and wait for commands
+        # 4. hold the connection and wait for commands
         print("\nConnection is OPEN and logged on. Heartbeat is running.")
-        # print(HELP)
+        
+
+        # 5. Orders Object Creation
+        oe = OrderEntry(s)
+        moe = ModOrderEntry(s)
+        coe = CancelOrderEntry(s)
+        mloe = MultiLegOrderEntry(s)
+        oe.start_heartbeat()
+
         while True:
             cmd = (await asyncio.to_thread(input, "nonfix> ")).strip().lower()
             if cmd in ("logoff", "quit", "exit"):
                 break
-            if cmd in ("orders", "multileg","modify", "all"):
+            if cmd in ("orders", "multileg", "modify", "cancel", "all"):
                 try:
-                    await run_orders(oe, mloe, moe,cmd)
+                    await run_orders(oe, mloe, moe, coe, cmd)
                 except ConnectionError as e:
                     traceback.print_exc()
                     print("Gateway closed the connection:", e)
