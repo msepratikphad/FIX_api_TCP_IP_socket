@@ -124,7 +124,7 @@ class ModOrderEntry:
                     REPORT.result(SOURCE, sent[seq], resp)
                 pending.discard(seq)
             elif err != 0:
-                print("   Rejected with error code", err)
+                print("   Received code from Exchange", err)
                 if seq in pending:
                     REPORT.result(SOURCE, sent[seq], resp)
                 pending.discard(seq)
