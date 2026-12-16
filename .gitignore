@@ -1,5 +1,7 @@
 # Output directories
-nfx/output/
+nfx/output
+output/
+**/output/
 nfx/python_output.txt
 python_output.txt
 
