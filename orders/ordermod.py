@@ -119,12 +119,12 @@ class ModOrderEntry:
                     pending.discard(only)
                 continue
             if code == 7600:
-                self.show_7525(resp)
+                self.show_7600(resp)
                 if seq in pending:
                     REPORT.result(SOURCE, sent[seq], resp)
                 pending.discard(seq)
             elif err != 0:
-                print("   Rejected with error code", err)
+                print("   Received code from Exchange", err)
                 if seq in pending:
                     REPORT.result(SOURCE, sent[seq], resp)
                 pending.discard(seq)

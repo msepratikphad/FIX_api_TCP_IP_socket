@@ -3,8 +3,7 @@ from core.exchange import recv_exact, text
 import socket
 import json
 import datetime
-from core.decoder import print_message
-                      # label -> collected messages
+from core.decoder import print_message    # label -> collected messages
 
 BYTE_ORDER = "little"
 PREFIX_DIGITS = 5

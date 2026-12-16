@@ -10,7 +10,21 @@ def norm(name):
 
 def _empty(v):
     return v is None or v == "" or (isinstance(v, float) and v != v)       # blank cell or NaN
+LEG_RE = re.compile(r"^leg(\d+)_(.+)$")          # leg2_order_price -> (2, order_price)
 
+
+def group_legs(order):
+    """{leg1_x: .., leg2_x: .., other: ..} -> {other: .., legs: [{x: ..}, {x: ..}]}"""
+    legs, rest = {}, {}
+    for key, value in order.items():
+        m = LEG_RE.match(key)
+        if m:
+            legs.setdefault(int(m.group(1)), {})[m.group(2)] = value
+        else:
+            rest[key] = value
+    if legs:
+        rest["legs"] = [legs[n] for n in sorted(legs)]        # only the legs that have values
+    return rest
 
 def load_orders(message=7500, path="TESTDATA_FILE", sheet="TestData"):
     df = pd.read_excel(path, sheet_name=sheet, dtype=object)               # object keeps big numbers exact
@@ -36,6 +50,6 @@ def load_orders(message=7500, path="TESTDATA_FILE", sheet="TestData"):
             if isinstance(v, str):
                 v = v.strip()
             order[norm(col)] = v
-        orders.append(order)
+        orders.append(group_legs(order))
     return orders
 

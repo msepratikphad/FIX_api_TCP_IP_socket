@@ -130,10 +130,8 @@ def build_struct(struct_name, values):
     for f in fields:
         key = _norm(f.name)
         if f.type == "nested":
-            print(f)
             out += build_struct(f.ref.partition("|")[0].strip(), vals)
         elif f.type == "array":
-           
             for item in vals.get(key) or []:
                 out += build_struct(f.ref.partition("|")[0].strip(), item)
         elif key.startswith("reserved"):

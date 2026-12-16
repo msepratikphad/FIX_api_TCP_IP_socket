@@ -1,13 +1,24 @@
+# Output directories
 nfx/output
-nfx/auth/__pycache__
-nfx/Core/__pycache__
-nfx/download/__pycache__
-nfx/orders/__pycache__
-nfx/encryption/__pycache__
-nfx/__pycache__
+output/
+**/output/
 nfx/python_output.txt
-~$config.xlsx
 python_output.txt
-Orders/__pycache__/order_entry.cpython-315.pyc
-Orders/__pycache__/order_entry.cpython-315.pyc
+
+# Python cache directories
+__pycache__/
+**/__pycache__/
+*.py[cod]
+
+# Download files
+download.json
 nfx/download.json
+
+# Excel temporary files
+~$*.xlsx
+
+# Configuration temporary files
+~$config.xlsx
+
+# Python output
+*.pyc
