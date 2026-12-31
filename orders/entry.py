@@ -2,16 +2,18 @@ import threading
 import time
 import pandas as pd
 
+from core import settings
 from core.exchange import recv_exact
+from core.header import read_header
 from core.structure import build_sized, decode_struct, show_fields, STRUCTS
 from core.fetch_testdata import load_orders, norm
 from core.messagecodes import MessageCodes
+from core.wire import size_of
 from report import REPORT
 
-PREFIX_DIGITS = 5
-PRODUCT_ID = 12
-bo = "little"
-DEFAULTS = {"logon_id": 45001}             # added to every message; ignored by messages without that field
+PREFIX_DIGITS = settings.number("length_prefix_digits", 5)
+PRODUCT_ID = settings.number("product_id_logon")
+DEFAULTS = settings.values()               # added to every message; ignored by messages without that field
 
 
 def _blank(v):
@@ -30,7 +32,8 @@ class Entry:
         self._stop = threading.Event()
 
     # ---- heartbeat ------------------------------------------------------------
-    def start_heartbeat(self, every=60):
+    def start_heartbeat(self, every=None):
+        every = every or settings.number("heartbeat_interval_sec", 60)
         def beat():
             while not self._stop.wait(every):
                 try:
@@ -92,26 +95,27 @@ class Entry:
                                   "product_id": PRODUCT_ID})
 
     def show(self, msg):
-        code = int.from_bytes(msg[4:6], bo, signed=True)
+        code = read_header(msg)["Message Code"]
         if str(code) in STRUCTS:
             data, _ = decode_struct(code, msg)
             show_fields(data)
-        elif len(msg) > 16:
-            print("   body:", msg[16:].hex())
+        elif len(msg) > size_of("MessageHeader"):
+            print("   body:", msg[size_of("MessageHeader"):].hex())
 
     def brief(self, msg):
         """One line per message, for downloads with many messages."""
-        code = int.from_bytes(msg[4:6], bo, signed=True)
+        code = read_header(msg)["Message Code"]
         if str(code) not in STRUCTS:
-            return msg[16:].hex()[:200]
+            return msg[size_of("MessageHeader"):].hex()[:200]
         data, _ = decode_struct(code, msg)
         data.pop("Message Header", None)
         return "  ".join(f"{k}={v}" for k, v in data.items() if not isinstance(v, (dict, list)))[:200]
 
     def send_raw(self, msg, source=None):
-        code = int.from_bytes(msg[4:6], bo, signed=True)
+        code = read_header(msg)["Message Code"]
         if code != 10000:                                  # heartbeats are not printed or logged
             print(f"--- sending {code} {self.codes.name(code)} ({len(msg)} bytes) ---")
+           
             self.show(msg)
             REPORT.log(source, "OUT", msg)
         with self._lock:
@@ -123,7 +127,7 @@ class Entry:
             raise RuntimeError(f"Bad length prefix {head!r}")
         n = int(head)
         body = recv_exact(self.sock, n)
-        declared = int.from_bytes(body[12:14], bo)
+        declared = read_header(body)["Message Size"]
         if n < declared <= 65535:                          # prefix undercounts: read the missing bytes
             body += recv_exact(self.sock, declared - n)
         return body
@@ -136,7 +140,7 @@ class Entry:
                 resp = self.recv()
             except TimeoutError:
                 return
-            code = int.from_bytes(resp[4:6], bo, signed=True)
+            code = read_header(resp)["Message Code"]
             if code != 10000:
                 print(f"   (received while idle: {code} {self.codes.name(code)})")
 
@@ -178,9 +182,8 @@ class Entry:
                 resp = self.recv()
             except TimeoutError:
                 break
-            rcode = int.from_bytes(resp[4:6], bo, signed=True)
-            err = int.from_bytes(resp[6:8], bo, signed=True)
-            seq = int.from_bytes(resp[8:12], bo)
+            header = read_header(resp)
+            rcode, err, seq = header["Message Code"], header["Error Code"], header["Message Sequence No"]
             if rcode == 10000:
                 continue
             hit = sent.get(seq)
@@ -215,7 +218,7 @@ class Entry:
                     print(f"no end message after {gap} seconds, {count} message(s) received")
                     REPORT.no_response(source, order, gap)
                     break
-                rcode = int.from_bytes(resp[4:6], bo, signed=True)
+                rcode = read_header(resp)["Message Code"]
                 if rcode == 10000:
                     continue
                 count += 1

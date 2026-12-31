@@ -18,6 +18,8 @@ ALIASES = {
     "strategy_trigger_seq": "strategy_trigger_sequence_number", "smpf_id": "smpf_order_identifier",
     "market_protection": "market_protection_percentage",
     "ml_order_attribute_id": "ml_order_attribute_identifier", "legs": "individual_leg_request_details",
+    "last_update_no": "lastupdateno",
+
 }
 
 Field = namedtuple("Field", "name type size ref")
@@ -138,7 +140,6 @@ def build_struct(struct_name, values):
             out += bytes(f.size)
         else:
             out += encode_value(f.type, f.size, vals.get(key), f.name)
-
     return out
 
 

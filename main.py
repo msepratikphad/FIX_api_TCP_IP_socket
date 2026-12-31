@@ -35,44 +35,47 @@ async def main():
         try:
             await asyncio.to_thread(d.error_codes)
             await asyncio.to_thread(d.message_codes)
-        except Exception:
-            traceback.print_exc()
+        except Exception as e:
+            print(e)
+
+        else:
+            print("\nConnection is OPEN and logged on. Heartbeat is running.")
+            print(f"TestData files: {TESTDATA_FILES}")
+            print(HELP)
+            while True:
+                parts = (await asyncio.to_thread(input, "nonfix> ")).strip().lower().split()
+                if not parts:
+                    continue
+                cmd = parts[0]
+                if cmd in ("logoff", "quit", "exit"):
+                    break
+                if cmd == "list":
+                    entry.describe()
+                elif cmd in ("send", "all"):
+                    try:
+                        codes = list(entry.scan()) if cmd == "all" else [int(x) for x in parts[1:]]
+                        if not codes:
+                            print("usage: send <message code>")
+                            continue
+                        entry.drain()
+                        for code in codes:
+                            await asyncio.to_thread(entry.run, code)
+                        REPORT.save()
+                    except ConnectionError as err:
+                        traceback.print_exc()
+                        print("Gateway closed the connection:", err)
+                        break
+                    except Exception as err:
+                        traceback.print_exc()
+                        print("Send failed:", err)
+                elif cmd in ("help", "?"):
+                    print(HELP)
+                else:
+                    print("unknown command, type help")
         finally:
             d.save_json("download.json")
 
-        print("\nConnection is OPEN and logged on. Heartbeat is running.")
-        print(f"TestData files: {TESTDATA_FILES}")
-        print(HELP)
-        while True:
-            parts = (await asyncio.to_thread(input, "nonfix> ")).strip().lower().split()
-            if not parts:
-                continue
-            cmd = parts[0]
-            if cmd in ("logoff", "quit", "exit"):
-                break
-            if cmd == "list":
-                entry.describe()
-            elif cmd in ("send", "all"):
-                try:
-                    codes = list(entry.scan()) if cmd == "all" else [int(x) for x in parts[1:]]
-                    if not codes:
-                        print("usage: send <message code>")
-                        continue
-                    entry.drain()
-                    for code in codes:
-                        await asyncio.to_thread(entry.run, code)
-                    REPORT.save()
-                except ConnectionError as err:
-                    traceback.print_exc()
-                    print("Gateway closed the connection:", err)
-                    break
-                except Exception as err:
-                    traceback.print_exc()
-                    print("Send failed:", err)
-            elif cmd in ("help", "?"):
-                print(HELP)
-            else:
-                print("unknown command, type help")
+            
     except (KeyboardInterrupt, asyncio.CancelledError):
         pass
     finally:
@@ -93,3 +96,4 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
+
